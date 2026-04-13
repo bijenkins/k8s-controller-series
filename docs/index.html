@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Kubernetes Control Loop</title>
+<meta name="description" content="An interactive visual guide to how every Kubernetes controller works, explained through a hotel metaphor.">
+<meta property="og:title" content="The Kubernetes Control Loop">
+<meta property="og:description" content="Watch, compare, fix, repeat. An interactive explainer.">
+<meta property="og:type" content="website">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,400;0,500;0,600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #FAF9F6;
+  --bg-card: #fff;
+  --bg-muted: #F3F1EC;
+  --bg-hotel: #EDEAE3;
+  --text: #1a1a18;
+  --text-mid: #4a4a46;
+  --text-muted: #8a8a84;
+  --border: #ddd9d0;
+  --accent: #5046A5;
+  --accent-soft: #EEEDFE;
+  --ok: #0F6E56;
+  --ok-bg: #E1F5EE;
+  --bad: #A32D2D;
+  --bad-bg: #FCEBEB;
+  --info: #185FA5;
+  --info-bg: #E6F1FB;
+  --queue: #854F0B;
+  --queue-bg: #FAEEDA;
+  --radius: 10px;
+  --font: 'DM Sans', system-ui, sans-serif;
+  --mono: 'JetBrains Mono', monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1a1a18;
+    --bg-card: #242422;
+    --bg-muted: #2c2c28;
+    --bg-hotel: #2c2c28;
+    --text: #e8e6e0;
+    --text-mid: #b0aea6;
+    --text-muted: #78776f;
+    --border: #3d3d38;
+    --accent: #AFA9EC;
+    --accent-soft: #2d2a4a;
+    --ok: #5DCAA5;
+    --ok-bg: #0a2e24;
+    --bad: #F09595;
+    --bad-bg: #3a1818;
+    --info: #85B7EB;
+    --info-bg: #0c2a44;
+    --queue: #EF9F27;
+    --queue-bg: #3a2808;
+    --radius: 10px;
+  }
+}
+
+body {
+  font-family: var(--font);
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+.wrap {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 32px 24px 48px;
+}
+
+/* Header */
+.header {
+  text-align: center;
+  margin-bottom: 32px;
+}
+.header h1 {
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.3px;
+  margin-bottom: 4px;
+}
+.header p {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+/* Step navigation */
+.steps {
+  display: flex;
+  gap: 2px;
+  margin-bottom: 24px;
+  background: var(--bg-muted);
+  border-radius: var(--radius);
+  padding: 3px;
+}
+.step-tab {
+  flex: 1;
+  padding: 10px 6px;
+  font-size: 12px;
+  font-weight: 500;
+  font-family: var(--font);
+  text-align: center;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  border-radius: 8px;
+  transition: all 0.25s ease;
+  line-height: 1.3;
+}
+.step-tab:hover {
+  color: var(--text-mid);
+  background: var(--bg);
+}
+.step-tab.active {
+  background: var(--bg-card);
+  color: var(--accent);
+  box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+}
+
+/* Scene panel */
+.scene {
+  display: none;
+  animation: fadeUp 0.35s ease;
+}
+.scene.active { display: block; }
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* SVG canvas area */
+.canvas {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 24px;
+  margin-bottom: 16px;
+}
+.canvas svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+/* Narration */
+.narration {
+  font-size: 15px;
+  line-height: 1.7;
+  color: var(--text);
+  margin-bottom: 12px;
+}
+.narration strong {
+  font-weight: 600;
+  color: var(--accent);
+}
+
+/* K8s translation callout */
+.k8s {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text-mid);
+  background: var(--bg-muted);
+  border-left: 3px solid var(--accent);
+  padding: 12px 16px;
+  border-radius: 0 var(--radius) var(--radius) 0;
+  margin-bottom: 8px;
+}
+.k8s code {
+  font-family: var(--mono);
+  font-size: 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+
+/* Progress dots */
+.progress {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 20px;
+}
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--border);
+  transition: all 0.25s;
+  cursor: pointer;
+  border: none;
+  padding: 0;
+}
+.dot.active {
+  background: var(--accent);
+  transform: scale(1.3);
+}
+
+/* Auto-play bar */
+.playbar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 16px;
+}
+.play-btn {
+  font-family: var(--font);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent);
+  border-radius: 20px;
+  padding: 6px 16px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.play-btn:hover { opacity: 0.85; }
+.timer-bar {
+  flex: 1;
+  max-width: 200px;
+  height: 3px;
+  background: var(--bg-muted);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.timer-fill {
+  height: 100%;
+  background: var(--accent);
+  width: 0%;
+  transition: width 0.1s linear;
+}
+
+/* SVG helper classes */
+.room { transition: all 0.3s; }
+.label { font-family: 'DM Sans', system-ui, sans-serif; }
+.mono-label { font-family: 'JetBrains Mono', monospace; }
+
+/* Footer */
+.footer {
+  text-align: center;
+  margin-top: 32px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.footer a {
+  color: var(--accent);
+  text-decoration: none;
+}
+.footer a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<div class="header">
+  <h1>The Kubernetes control loop</h1>
+  <p>How every controller works, explained through a hotel</p>
+</div>
+
+<div class="steps">
+  <button class="step-tab active" onclick="go(0)">The hotel</button>
+  <button class="step-tab" onclick="go(1)">A guest arrives</button>
+  <button class="step-tab" onclick="go(2)">The clipboard</button>
+  <button class="step-tab" onclick="go(3)">Compare &amp; fix</button>
+  <button class="step-tab" onclick="go(4)">Self-healing</button>
+</div>
+
+<!-- SCENE 0: Hotel at rest -->
+<div class="scene active" id="s0">
+<div class="canvas">
+<svg viewBox="0 0 672 260">
+  <rect x="0" y="0" width="672" height="260" rx="12" fill="var(--bg-hotel)" stroke="var(--border)" stroke-width="0.5"/>
+  <text x="336" y="28" text-anchor="middle" class="label" font-size="11" fill="var(--text-muted)">THE HOTEL (your Kubernetes cluster)</text>
+
+  <!-- Room A -->
+  <rect x="32" y="50" width="130" height="150" rx="8" fill="var(--bg-card)" stroke="var(--border)" stroke-width="0.5"/>
+  <text x="97" y="76" text-anchor="middle" class="label" font-size="13" font-weight="500" fill="var(--text)">Room A</text>
+  <text x="97" y="108" text-anchor="middle" font-size="24" fill="var(--ok)">&#10003;</text>
+  <text x="97" y="134" text-anchor="middle" class="label" font-size="11" fill="var(--text-muted)">Bed: made</text>
+  <text x="97" y="152" text-anchor="middle" class="label" font-size="11" fill="var(--text-muted)">Towels: folded</text>
+  <text x="97" y="170" text-anchor="middle" class="label" font-size="11" fill="var(--text-muted)">Trash: empty</text>
+
+  <!-- Room B -->
+  <rect x="186" y="50" width="130" height="150" rx="8" fill="var(--bg-card)" stroke="var(--border)" stroke-width="0.5"/>
+  <text x="251" y="76" text-anchor="middle" class="label" font-size="13" font-weight="500" fill="var(--text)">Room B</text>
+  <text x="251" y="108" text-anchor="middle" font-size="24" fill="var(--ok)">&#10003;</text>
+  <text x="251" y="134" text-anchor="middle" class="label" font-size="11" fill="var(--text-muted)">Bed: made</text>
+  <text x="251" y="152" text-anchor="middle" class="label" font-size="11" fill="var(--text-muted)">Towels: folded</text>
+  <text x="251" y="170" text-anchor="middle" class="label" font-size="11" fill="var(--text-muted)">Trash: empty</text>
+
+  <!-- Room C -->
+  <rect x="340" y="50" width="130" height="150" rx="8" fill="var(--bg-card)" stroke="var(--border)" stroke-width="0.5"/>
+  <text x="405" y="76" text-anchor="middle" class="label" font-size="13" font-weight="500" fill="var(--text)">Room C</text>
+  <text x="405" y="108" text-anchor="middle" font-size="24" fill="var(--ok)">&#10003;</text>
+  <text x="405" y="134" text-anchor="middle" class="label" font-size="11" fill="var(--text-muted)">Bed: made</text>
+  <text x="405" y="152" text-anchor="middle" class="label" font-size="11" fill="var(--text-muted)">Towels: folded</text>
+  <text x="405" y="170" text-anchor="middle" class="label" font-size="11" fill="var(--text-muted)">Trash: empty</text>
+
+  <!-- Housekeeper -->
+  <circle cx="556" cy="100" r="30" fill="var(--queue-bg)" stroke="var(--queue)" stroke-width="0.5"/>
+  <text x="556" y="106" text-anchor="middle" font-size="28">&#129529;</text>
+  <text x="556" y="152" text-anchor="middle" class="label" font-size="12" font-weight="500" fill="var(--text)">Housekeeper</text>
+  <text x="556" y="170" text-anchor="middle" class="label" font-size="11" fill="var(--text-muted)">All rooms match.</text>
+  <text x="556" y="186" text-anchor="middle" class="label" font-size="11" fill="var(--text-muted)">Nothing to do.</text>
+
+  <text x="336" y="232" text-anchor="middle" class="label" font-size="12" fill="var(--text-muted)">Everything matches the checklist. The system is at rest.</text>
+</svg>
+</div>
+<p class="narration">Imagine your Kubernetes cluster is a hotel. Each room is a resource (a ConfigMap, a Pod, a Deployment). The hotel has a <strong>checklist</strong> for how every room should look: bed made, towels folded, trash emptied. Right now, every room matches. The housekeeper has nothing to do.</p>
+<div class="k8s">In Kubernetes: the "checklist" is your YAML manifest. The "rooms" are the actual resources in your cluster. When they match, the controller loop is idle.</div>
+</div>
+
+<!-- SCENE 1: Guest messes up Room B -->
+<div class="scene" id="s1">
+<div class="canvas">
+<svg viewBox="0 0 672 260">
+  <rect x="0" y="0" width="672" height="260" rx="12" fill="var(--bg-hotel)" stroke="var(--border)" stroke-width="0.5"/>
+  <text x="336" y="28" text-anchor="middle" class="label" font-size="11" fill="var(--text-muted)">THE HOTEL (your Kubernetes cluster)</text>
+
+  <rect x="32" y="50" width="130" height="150" rx="8" fill="var(--bg-card)" stroke="var(--border)" stroke-width="0.5"/>
+  <text x="97" y="76" text-anchor="middle" class="label" font-size="13" font-weight="500" fill="var(--text)">Room A</text>
+  <text x="97" y="108" text-anchor="middle" font-size="24" fill="var(--ok)">&#10003;</text>
+  <text x="97" y="134" text-anchor="middle" class="label" font-size="11" fill="var(--text-muted)">Bed: made</text>
+  <text x="97" y="152" text-anchor="middle" class="label" font-size="11" fill="var(--text-muted)">Towels: folded</text>
+
+  <!-- Room B: MESSED UP -->
+  <rect x="186" y="50" width="130" height="150" rx="8" fill="var(--bad-bg)" stroke="var(--bad)" stroke-width="1.5"/>
+  <text x="251" y="76" text-anchor="middle" class="label" font-size="13" font-weight="600" fill="var(--bad)">Room B</text>
+  <text x="251" y="108" text-anchor="middle" font-size="24" fill="var(--bad)">&#10007;</text>
+  <text x="251" y="134" text-anchor="middle" class="label" font-size="11" font-weight="500" fill="var(--bad)">Bed: UNMADE</text>
+  <text x="251" y="152" text-anchor="middle" class="label" font-size="11" font-weight="500" fill="var(--bad)">Towels: FLOOR</text>
+
+  <rect x="340" y="50" width="130" height="150" rx="8" fill="var(--bg-card)" stroke="var(--border)" stroke-width="0.5"/>
+  <text x="405" y="76" text-anchor="middle" class="label" font-size="13" font-weight="500" fill="var(--text)">Room C</text>
+  <text x="405" y="108" text-anchor="middle" font-size="24" fill="var(--ok)">&#10003;</text>
+  <text x="405" y="134" text-anchor="middle" class="label" font-size="11" fill="var(--text-muted)">Bed: made</text>
+  <text x="405" y="152" text-anchor="middle" class="label" font-size="11" fill="var(--text-muted)">Towels: folded</text>
+
+  <!-- Front desk -->
+  <rect x="510" y="54" width="140" height="64" rx="8" fill="var(--info-bg)" stroke="var(--info)" stroke-width="0.5"/>
+  <text x="580" y="78" text-anchor="middle" class="label" font-size="13" font-weight="500" fill="var(--info)">Front desk</text>
+  <text x="580" y="98" text-anchor="middle" class="label" font-size="11" fill="var(--info)">"Something changed!"</text>
+
+  <!-- Dashed notice line -->
+  <line x1="508" y1="86" x2="318" y2="86" stroke="var(--info)" stroke-width="1" stroke-dasharray="4 3" opacity="0.6"/>
+
+  <text x="336" y="232" text-anchor="middle" class="label" font-size="12" font-weight="500" fill="var(--bad)">A guest checked in and trashed Room B.</text>
+  <text x="336" y="250" text-anchor="middle" class="label" font-size="11" fill="var(--text-muted)">The front desk noticed, but it doesn't fix anything. It just watches.</text>
+</svg>
+</div>
+<p class="narration">Something changed. A guest checked into Room B and left towels on the floor. The <strong>front desk</strong> doesn't fix the room. It doesn't even look at what's wrong. It just notices "something happened in Room B" and makes a note of it.</p>
+<div class="k8s">In Kubernetes: the <code>Informer</code> watches the API server via a streaming connection. When a ConfigMap is created or updated, it fires an event. It doesn't process anything. It just notices.</div>
+</div>
+
+<!-- SCENE 2: The clipboard -->
+<div class="scene" id="s2">
+<div class="canvas">
+<svg viewBox="0 0 672 180">
+  <defs><marker id="a2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+
+  <!-- Front desk -->
+  <rect x="20" y="40" width="140" height="64" rx="8" fill="var(--info-bg)" stroke="var(--info)" stroke-width="0.5"/>
+  <text x="90" y="66" text-anchor="middle" class="label" font-size="13" font-weight="500" fill="var(--info)">Front desk</text>
+  <text x="90" y="86" text-anchor="middle" class="label" font-size="11" fill="var(--info)">Writes room name</text>
+
+  <line x1="162" y1="72" x2="218" y2="72" stroke="var(--queue)" stroke-width="1.5" marker-end="url(#a2)"/>
+
+  <!-- Clipboard -->
+  <rect x="220" y="28" width="210" height="88" rx="10" fill="var(--queue-bg)" stroke="var(--queue)" stroke-width="1"/>
+  <text x="325" y="54" text-anchor="middle" class="label" font-size="14" font-weight="500" fill="var(--queue)">The clipboard</text>
+  <rect x="254" y="66" width="142" height="34" rx="6" fill="var(--bg-card)" stroke="var(--border)" stroke-width="0.5"/>
+  <text x="325" y="88" text-anchor="middle" class="mono-label" font-size="15" font-weight="500" fill="var(--bad)">Room B</text>
+
+  <line x1="432" y1="72" x2="488" y2="72" stroke="var(--queue)" stroke-width="1.5" marker-end="url(#a2)"/>
+
+  <!-- Housekeeper -->
+  <circle cx="540" cy="64" r="28" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="0.5"/>
+  <text x="540" y="70" text-anchor="middle" font-size="26">&#129529;</text>
+  <text x="540" y="114" text-anchor="middle" class="label" font-size="12" font-weight="500" fill="var(--text)">Housekeeper</text>
+  <text x="540" y="132" text-anchor="middle" class="label" font-size="11" fill="var(--text-muted)">Reads next name</text>
+
+  <text x="336" y="165" text-anchor="middle" class="label" font-size="12" fill="var(--text-muted)">Just the room name. Not "what's wrong." Not "how to fix it." Just: Room B.</text>
+</svg>
+</div>
+<p class="narration">The front desk writes <strong>"Room B"</strong> on a clipboard and puts it down. That's the entire job. Not "the towels are on the floor." Not "the bed is unmade." Just the room number. If Room B changes three more times before the housekeeper reads it, there's still only one entry. No duplicates.</p>
+<div class="k8s">In Kubernetes: the <code>work queue</code> holds keys like <code>default/my-configmap</code>. It deduplicates automatically, and retries with exponential backoff if processing fails.</div>
+</div>
+
+<!-- SCENE 3: Compare and fix -->
+<div class="scene" id="s3">
+<div class="canvas">
+<svg viewBox="0 0 672 240">
+  <!-- Actual state -->
+  <rect x="16" y="16" width="290" height="164" rx="10" fill="var(--bad-bg)" stroke="var(--bad)" stroke-width="0.5"/>
+  <text x="161" y="44" text-anchor="middle" class="label" font-size="13" font-weight="500" fill="var(--bad)">What Room B looks like</text>
+  <text x="161" y="62" text-anchor="middle" class="label" font-size="11" fill="var(--bad)">(actual state)</text>
+  <text x="56" y="96" class="label" font-size="13" fill="var(--bad)">&#10007;  Bed: unmade</text>
+  <text x="56" y="120" class="label" font-size="13" fill="var(--bad)">&#10007;  Towels: on floor</text>
+  <text x="56" y="144" class="label" font-size="13" fill="var(--ok)">&#10003;  Trash: empty</text>
+
+  <!-- Arrow -->
+  <text x="336" y="105" text-anchor="middle" font-size="28" fill="var(--text-muted)">&#8594;</text>
+
+  <!-- Desired state -->
+  <rect x="366" y="16" width="290" height="164" rx="10" fill="var(--ok-bg)" stroke="var(--ok)" stroke-width="0.5"/>
+  <text x="511" y="44" text-anchor="middle" class="label" font-size="13" font-weight="500" fill="var(--ok)">What the checklist says</text>
+  <text x="511" y="62" text-anchor="middle" class="label" font-size="11" fill="var(--ok)">(desired state)</text>
+  <text x="406" y="96" class="label" font-size="13" fill="var(--ok)">&#10003;  Bed: made</text>
+  <text x="406" y="120" class="label" font-size="13" fill="var(--ok)">&#10003;  Towels: folded</text>
+  <text x="406" y="144" class="label" font-size="13" fill="var(--ok)">&#10003;  Trash: empty</text>
+
+  <!-- Fix it banner -->
+  <rect x="16" y="196" width="640" height="36" rx="8" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="0.5"/>
+  <text x="336" y="218" text-anchor="middle" class="label" font-size="13" font-weight="500" fill="var(--accent)">Fix the bed. Fold the towels. Skip the trash (already fine). Done.</text>
+</svg>
+</div>
+<p class="narration">The housekeeper pulls "Room B" off the clipboard, walks in, and holds up the checklist. Bed? Unmade. Fix it. Towels? On the floor. Fold them. Trash? Already empty. Skip it. They don't ask what happened. They just <strong>compare the room to the checklist and fix the difference</strong>.</p>
+<div class="k8s">In Kubernetes: the <code>reconciler</code> reads the current state from the local cache, compares it to the desired state in the spec, and makes API calls to close the gap. It doesn't care whether the resource was just created, updated, or re-synced.</div>
+</div>
+
+<!-- SCENE 4: Self-healing loop -->
+<div class="scene" id="s4">
+<div class="canvas">
+<svg viewBox="0 0 672 260">
+  <defs><marker id="a4" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+
+  <!-- Flow boxes -->
+  <rect x="10" y="50" width="130" height="80" rx="8" fill="var(--bad-bg)" stroke="var(--bad)" stroke-width="0.5"/>
+  <text x="75" y="76" text-anchor="middle" class="label" font-size="12" font-weight="500" fill="var(--bad)">State drifts</text>
+  <text x="75" y="96" text-anchor="middle" class="label" font-size="11" fill="var(--bad)">Room B is messy</text>
+  <text x="75" y="114" text-anchor="middle" class="label" font-size="10" fill="var(--text-muted)">again</text>
+
+  <line x1="142" y1="90" x2="178" y2="90" stroke="var(--queue)" stroke-width="1.5" marker-end="url(#a4)"/>
+
+  <rect x="180" y="50" width="120" height="80" rx="8" fill="var(--info-bg)" stroke="var(--info)" stroke-width="0.5"/>
+  <text x="240" y="80" text-anchor="middle" class="label" font-size="12" font-weight="500" fill="var(--info)">Front desk</text>
+  <text x="240" y="100" text-anchor="middle" class="label" font-size="11" fill="var(--info)">notices</text>
+
+  <line x1="302" y1="90" x2="338" y2="90" stroke="var(--queue)" stroke-width="1.5" marker-end="url(#a4)"/>
+
+  <rect x="340" y="50" width="120" height="80" rx="8" fill="var(--queue-bg)" stroke="var(--queue)" stroke-width="0.5"/>
+  <text x="400" y="76" text-anchor="middle" class="label" font-size="12" font-weight="500" fill="var(--queue)">"Room B"</text>
+  <text x="400" y="96" text-anchor="middle" class="label" font-size="11" fill="var(--queue)">on clipboard</text>
+
+  <line x1="462" y1="90" x2="498" y2="90" stroke="var(--queue)" stroke-width="1.5" marker-end="url(#a4)"/>
+
+  <rect x="500" y="50" width="150" height="80" rx="8" fill="var(--ok-bg)" stroke="var(--ok)" stroke-width="0.5"/>
+  <text x="575" y="76" text-anchor="middle" class="label" font-size="12" font-weight="500" fill="var(--ok)">Housekeeper</text>
+  <text x="575" y="96" text-anchor="middle" class="label" font-size="11" fill="var(--ok)">compares &amp; fixes</text>
+
+  <!-- Loop-back arrow -->
+  <path d="M652 90 Q672 90 672 130 Q672 160 400 160 Q8 160 8 135 Q8 130 10 130" fill="none" stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="5 3"/>
+  <text x="340" y="182" text-anchor="middle" class="label" font-size="12" font-weight="500" fill="var(--accent)">Mess it up again? The loop runs again. Forever.</text>
+
+  <!-- Summary bar -->
+  <rect x="80" y="210" width="512" height="40" rx="8" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="0.5"/>
+  <text x="336" y="234" text-anchor="middle" class="label" font-size="15" font-weight="600" fill="var(--accent)">Watch. Compare. Fix. Repeat.</text>
+</svg>
+</div>
+<p class="narration">Now imagine a prankster sneaks in and yanks the towels off the rack. The front desk notices. "Room B" goes back on the clipboard. The housekeeper walks in, sees the towels, folds them. Again. No frustration. No memory of last time. <strong>Compare, fix, repeat.</strong> A thousand times if it has to.</p>
+<div class="k8s">Try it yourself: run <code>kubectl label configmap hello managed-by-</code> to peel the label off. The controller notices, re-enqueues, reconciles, and puts the label right back. That's self-healing.</div>
+</div>
+
+<div class="progress" id="dots"></div>
+
+<div class="playbar">
+  <button class="play-btn" id="play-btn" onclick="togglePlay()">&#9654; Auto-play</button>
+  <div class="timer-bar"><div class="timer-fill" id="timer-fill"></div></div>
+</div>
+
+<div class="footer">
+  From <a href="#">Kubernetes Controllers: From Watchers to Builders</a> on Medium
+</div>
+
+</div>
+
+<script>
+let current = 0;
+const total = 5;
+let playing = false;
+let timer = null;
+let elapsed = 0;
+const DURATION = 5000;
+
+// Build dots
+const dotsEl = document.getElementById('dots');
+for (let i = 0; i < total; i++) {
+  const d = document.createElement('button');
+  d.className = 'dot' + (i === 0 ? ' active' : '');
+  d.onclick = () => go(i);
+  dotsEl.appendChild(d);
+}
+
+function go(i) {
+  current = i;
+  document.querySelectorAll('.scene').forEach((s, idx) => s.classList.toggle('active', idx === i));
+  document.querySelectorAll('.step-tab').forEach((t, idx) => t.classList.toggle('active', idx === i));
+  document.querySelectorAll('.dot').forEach((d, idx) => d.classList.toggle('active', idx === i));
+  resetTimer();
+}
+
+function togglePlay() {
+  playing = !playing;
+  document.getElementById('play-btn').innerHTML = playing ? '&#9646;&#9646; Pause' : '&#9654; Auto-play';
+  if (playing) startTimer();
+  else stopTimer();
+}
+
+function startTimer() {
+  elapsed = 0;
+  timer = setInterval(() => {
+    elapsed += 50;
+    document.getElementById('timer-fill').style.width = (elapsed / DURATION * 100) + '%';
+    if (elapsed >= DURATION) {
+      go((current + 1) % total);
+      elapsed = 0;
+    }
+  }, 50);
+}
+
+function stopTimer() {
+  clearInterval(timer);
+  document.getElementById('timer-fill').style.width = '0%';
+}
+
+function resetTimer() {
+  if (playing) { stopTimer(); startTimer(); }
+}
+</script>
+</body>
+</html>
