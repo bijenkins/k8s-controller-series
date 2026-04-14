@@ -1,0 +1,4 @@
+bin/
+/configmap-controller
+*.test
+*.out

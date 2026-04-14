@@ -1,0 +1,34 @@
+{
+  "version": "0.2",
+  "language": "en",
+  "words": [
+    "apimachinery",
+    "clientcmd",
+    "clientset",
+    "configmap",
+    "configmaps",
+    "corev1",
+    "deepcopy",
+    "distroless",
+    "goenv",
+    "idempotency",
+    "informer",
+    "informers",
+    "kubebuilder",
+    "kubeconfig",
+    "kubectl",
+    "klog",
+    "metav1",
+    "nonroot",
+    "rbac",
+    "reconciler",
+    "workqueue",
+    "yourusername"
+  ],
+  "ignorePaths": [
+    "**/go.sum",
+    "**/*.svg",
+    "**/vendor/**",
+    "**/bin/**"
+  ]
+}

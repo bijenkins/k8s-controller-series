@@ -1,0 +1,70 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: configmap-controller
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: configmap-controller
+  namespace: configmap-controller
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: configmap-controller
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    verbs: ["get", "list", "watch", "update", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: configmap-controller
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: configmap-controller
+subjects:
+  - kind: ServiceAccount
+    name: configmap-controller
+    namespace: configmap-controller
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: configmap-controller
+  namespace: configmap-controller
+  labels:
+    app: configmap-controller
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: configmap-controller
+  template:
+    metadata:
+      labels:
+        app: configmap-controller
+    spec:
+      serviceAccountName: configmap-controller
+      containers:
+        - name: controller
+          image: configmap-controller:latest
+          imagePullPolicy: IfNotPresent
+          args:
+            - --namespace=default
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities:
+              drop: ["ALL"]
